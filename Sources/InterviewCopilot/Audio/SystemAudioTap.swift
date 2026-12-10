@@ -12,6 +12,8 @@ final class SystemAudioTap {
     private var peakSinceLastRead: Float = 0
     var onBuffer: ((AVAudioPCMBuffer) -> Void)?
     private(set) var isRunning = false
+    /// 采集时跟随的输出设备，写进日志方便排查
+    private(set) var outputDevice = ""
 
     /// 启动采集，返回采集到的音频格式
     @discardableResult
@@ -37,6 +39,7 @@ final class SystemAudioTap {
             }
 
             let outputUID = try defaultOutputDeviceUID()
+            outputDevice = outputUID
             let aggregate: [String: Any] = [
                 kAudioAggregateDeviceNameKey: "InterviewCopilotAggregate",
                 kAudioAggregateDeviceUIDKey: UUID().uuidString,

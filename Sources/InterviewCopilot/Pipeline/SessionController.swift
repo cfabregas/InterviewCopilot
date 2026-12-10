@@ -148,7 +148,7 @@ final class SessionController: ObservableObject {
                 recorder.write(buffer)
                 asr.feed(buffer)
             }
-            Log.write("系统声音采集已启动：\(Int(format.sampleRate)) Hz，\(format.channelCount) 声道")
+            Log.write("系统声音采集已启动：\(Int(format.sampleRate)) Hz，\(format.channelCount) 声道，输出设备 \(tap.outputDevice)")
 
             // 麦克风：只录音
             var micStartedAt: Date?
