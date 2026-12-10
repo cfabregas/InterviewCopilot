@@ -41,6 +41,8 @@ final class SessionController: ObservableObject {
     }
     @Published var recordMic = true
     @Published var translationNeedsDownload = false
+    /// 开始后一直没采到系统声音：多半是没有系统音频录制权限，悬浮窗上直接提示
+    @Published var noSystemAudio = false
 
     /// 中间结果的临时翻译最小间隔。本地翻译很快，可以较频繁；大模型线路应调大。
     var provisionalInterval: TimeInterval = 1.0
@@ -172,6 +174,7 @@ final class SessionController: ObservableObject {
                 }
             }
             // 每 5 秒检查一次音量，长时间静音时提醒(可能是没授权，或对方确实没说话)
+            noSystemAudio = false
             levelTask = Task { [weak self] in
                 var silentChecks = 0
                 var everHeard = false   // 听到过声音就说明权限没问题，之后的安静只是没人说话
@@ -182,9 +185,11 @@ final class SessionController: ObservableObject {
                     if peak >= 0.0005 {
                         everHeard = true
                         silentChecks = 0
+                        if self.noSystemAudio { self.noSystemAudio = false }
                     } else {
                         silentChecks += 1
                         // 连续 15 秒静音时提醒一次
+                        if silentChecks == 2, !everHeard { self.noSystemAudio = true }
                         if silentChecks == 3, !everHeard {
                             Log.write("开始后 15 秒一直没有采到系统声音。如果对方正在说话，请到 系统设置 → 隐私与安全性 → "
                                       + L("屏幕与系统音频录制 里允许本应用录制系统音频，然后重新开始。"))

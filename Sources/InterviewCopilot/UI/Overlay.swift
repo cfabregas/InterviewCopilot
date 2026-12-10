@@ -145,6 +145,16 @@ struct SubtitleOverlayView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if controller.noSystemAudio && controller.isRunning {
+                // 系统声音一直是静音：通常是没有授权，或授权失效了
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "speaker.slash.fill")
+                    Text(L("听不到对方的声音。请到 系统设置 → 隐私与安全性 → 屏幕与系统音频录制，打开本应用的系统音频录制权限，然后重新开始。"))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.system(size: settings.fontSize * 0.65, weight: .medium))
+                .foregroundStyle(Color(red: 1, green: 0.72, blue: 0.4))
+            }
             if controller.lines.isEmpty {
                 HStack(spacing: 8) {
                     TallyLamp(on: controller.isRunning, size: 8)
