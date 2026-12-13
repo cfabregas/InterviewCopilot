@@ -92,7 +92,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Log.write("启动，系统 \(ProcessInfo.processInfo.operatingSystemVersionString)")
 
         // 调试用：让悬浮窗出现在截屏里，方便检查布局
-        if CommandLine.arguments.contains("--visible-in-capture") { settings.hideFromSharing = false }
+        // 调试：不开始面试也显示悬浮窗，并在日志里记下窗口编号，用来检查截屏和屏幕共享里看不看得到
+        if CommandLine.arguments.contains("--overlay-preview") {
+            settings.sessionActive = true
+            Log.write("悬浮窗预览：窗口编号 \(overlay.windowNumber)，屏幕共享\(overlay.sharingType == .none ? "隐藏" : "可见")")
+        }
+        // 调试：这次运行让悬浮窗出现在截屏里。只改窗口本身，不写进设置，免得下次正式面试被共享出去
+        if CommandLine.arguments.contains("--visible-in-capture") { overlay.sharingType = .readOnly }
 
         // 自测：外放一段语音，分别在开、关回声消除时录麦克风，比较录进去的音量
         if let arg = CommandLine.arguments.first(where: { $0.hasPrefix("--echo-test=") }) {

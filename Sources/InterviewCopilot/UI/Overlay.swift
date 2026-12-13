@@ -129,11 +129,23 @@ struct AnswerCardView: View {
     }
 }
 
+/// 悬浮窗右上角"结束面试"按钮占的区域(含边距)，拖动窗口时要让开
+enum OverlayLayout {
+    static let endButtonWidth: CGFloat = 170
+    static let endButtonHeight: CGFloat = 56
+}
+
 /// SwiftUI 内容会吃掉鼠标事件，导致无边框窗口拖不动。这里直接把按下鼠标变成拖动窗口。
 final class DraggableHostingView<Content: View>: NSHostingView<Content> {
     override var mouseDownCanMoveWindow: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
+        // 右上角留给"结束面试"按钮：那里的点击交给按钮，其余地方按下就拖动窗口
+        let point = event.locationInWindow
+        if bounds.width - point.x < OverlayLayout.endButtonWidth && bounds.height - point.y < OverlayLayout.endButtonHeight {
+            super.mouseDown(with: event)
+            return
+        }
         window?.performDrag(with: event)
     }
 }
@@ -153,6 +165,23 @@ struct SubtitleOverlayView: View {
                     Rectangle().fill(.white.opacity(0.12)).frame(width: 1).padding(.vertical, 18)
                     answerColumn.frame(maxWidth: .infinity)
                 }
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            // 关掉鼠标穿透时才出现：可以直接在悬浮窗上结束面试
+            if !settings.clickThrough && controller.isRunning {
+                Button {
+                    Task { await controller.stop() }
+                } label: {
+                    Label(L("结束面试"), systemImage: "stop.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .background(Capsule().fill(Color(red: 0.86, green: 0.25, blue: 0.22)))
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 12).padding(.trailing, 14)
+                .help(L("结束这场面试"))
             }
         }
         .modifier(OverlayBackground(opacity: settings.opacity))
@@ -199,7 +228,7 @@ struct SubtitleOverlayView: View {
             }
         }
         .padding(.horizontal, 20).padding(.vertical, 16)
-        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func subtitleLine(_ line: SubtitleLine, latest: Bool) -> some View {

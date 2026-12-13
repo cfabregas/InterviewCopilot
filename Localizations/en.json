@@ -389,5 +389,6 @@
   "打开时鼠标点击会穿过悬浮窗；关掉后可以滚动答案、拖动悬浮窗。快捷键 %@": "When on, clicks pass through the overlay. Turn off to scroll answers or move the overlay. Shortcut %@",
   "识别到的问题和答案会出现在这里": "Detected questions and answers appear here",
   "自动识别": "Auto-detect",
-  "自动识别中英文：英文翻译成中文，中文不翻译": "Detects English and Chinese: English is translated into Chinese, Chinese is left as is"
+  "自动识别中英文：英文翻译成中文，中文不翻译": "Detects English and Chinese: English is translated into Chinese, Chinese is left as is",
+  "结束这场面试": "End this interview"
 }
