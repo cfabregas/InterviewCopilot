@@ -167,8 +167,7 @@ final class ReviewModel: ObservableObject {
         alert.informativeText = L("这场面试的全部记录和录音都会删除，删除后无法恢复。")
         alert.addButton(withTitle: L("删除"))      // 第一个按钮是默认按钮，对应回车
         alert.addButton(withTitle: L("取消"))      // 对应 Esc
-        alert.buttons[0].hasDestructiveAction = true
-        // 明确指定：回车按「删除」，Esc 按「取消」，不依赖系统对红色按钮的默认处理
+        // 不标成红色的危险按钮：系统会让危险按钮不响应回车。这里要的就是回车直接删
         alert.buttons[0].keyEquivalent = "\r"
         alert.buttons[1].keyEquivalent = "\u{1b}"
         let handle: (NSApplication.ModalResponse) -> Void = { [weak self] response in
