@@ -158,6 +158,29 @@ final class ReviewModel: ObservableObject {
         if let selected { player.setMicOnly(selected.micOnlyPlayback) }
     }
 
+    /// 删除前确认。「删除」是默认按钮，按回车就确认；Esc 或「取消」不删。
+    /// 用系统的 NSAlert：SwiftUI 的确认框里删除按钮不是默认按钮，回车按不到它
+    func confirmDelete(_ session: SessionInfo) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = L("删除「%@」？", session.displayTitle)
+        alert.informativeText = L("这场面试的全部记录和录音都会删除，删除后无法恢复。")
+        alert.addButton(withTitle: L("删除"))      // 第一个按钮是默认按钮，对应回车
+        alert.addButton(withTitle: L("取消"))      // 对应 Esc
+        alert.buttons[0].hasDestructiveAction = true
+        // 明确指定：回车按「删除」，Esc 按「取消」，不依赖系统对红色按钮的默认处理
+        alert.buttons[0].keyEquivalent = "\r"
+        alert.buttons[1].keyEquivalent = "\u{1b}"
+        let handle: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            if response == .alertFirstButtonReturn { self?.delete(session) }
+        }
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+            alert.beginSheetModal(for: window, completionHandler: handle)
+        } else {
+            handle(alert.runModal())
+        }
+    }
+
     func delete(_ session: SessionInfo) {
         player.load(nil)
         Store.shared?.deleteSession(session.id)
@@ -238,6 +261,12 @@ struct ReviewView: View {
         }
         .onAppear { model.reload() }
         .onChange(of: post.revision) { model.reload() }
+        .background(DeleteKeyMonitor {
+            // 按删除键删除选中的面试；正在处理的那场先不让删
+            guard let session = model.selected, post.running != session.id else { return false }
+            model.confirmDelete(session)
+            return true
+        })
     }
 
     static func subtitle(_ session: SessionInfo) -> String {
@@ -257,7 +286,6 @@ private struct SessionDetailView: View {
     @State private var title = ""
     /// 0 时间轴，1 纪要，2 问答。--review-qa：调试用，打开时直接显示问答页
     @State private var tab = CommandLine.arguments.contains("--review-qa") ? 2 : 0
-    @State private var confirmingDelete = false
     /// 导出结果：成功时是文件位置，失败时是原因
     @State private var exportResult: ExportResult?
     @State private var renaming: Utterance?
@@ -306,10 +334,6 @@ private struct SessionDetailView: View {
             .frame(maxWidth: .infinity)
         }
         .onAppear { title = session.title }
-        .confirmationDialog(L("删除这场面试的全部记录和录音？删除后无法恢复。"), isPresented: $confirmingDelete) {
-            Button(L("删除"), role: .destructive) { model.delete(session) }
-            Button(L("取消"), role: .cancel) {}
-        }
         .alert(exportResult?.title ?? "", isPresented: Binding(get: { exportResult != nil }, set: { if !$0 { exportResult = nil } }), presenting: exportResult) { result in
             Button(L("好"), role: .cancel) {}
         } message: { result in
@@ -353,7 +377,7 @@ private struct SessionDetailView: View {
                 }
                 .buttonStyle(allDone ? AnyButtonStyle(QuietButtonStyle()) : AnyButtonStyle(PrimaryButtonStyle()))
                 .disabled(post.running != nil)
-                Button(L("删除")) { confirmingDelete = true }
+                Button(L("删除")) { model.confirmDelete(session) }
                     .buttonStyle(QuietButtonStyle())
                     .disabled(isProcessing)
             }
@@ -707,5 +731,51 @@ struct MarkdownText: View {
     private func inline(_ string: String) -> AttributedString {
         (try? AttributedString(markdown: string, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             ?? AttributedString(string)
+    }
+}
+
+/// 在历史复盘页监听删除键(⌫ 和 ⌦)。正在输入文字时(搜索框、标题、岗位描述等)不拦截，删除键照常删字。
+private struct DeleteKeyMonitor: NSViewRepresentable {
+    let onDelete: () -> Bool
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        context.coordinator.install(on: view)
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.onDelete = onDelete
+    }
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        coordinator.uninstall()
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(onDelete: onDelete) }
+
+    final class Coordinator {
+        var onDelete: () -> Bool
+        private var monitor: Any?
+        private weak var view: NSView?
+
+        init(onDelete: @escaping () -> Bool) { self.onDelete = onDelete }
+
+        func install(on view: NSView) {
+            self.view = view
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, let window = self.view?.window, event.window === window,
+                      event.keyCode == 51 || event.keyCode == 117,
+                      event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+                      !(window.firstResponder is NSText),       // 文字输入框里不拦截
+                      window.attachedSheet == nil else { return event }
+                return self.onDelete() ? nil : event
+            }
+        }
+
+        func uninstall() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
     }
 }
