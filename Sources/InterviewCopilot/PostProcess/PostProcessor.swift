@@ -349,6 +349,7 @@ final class PostProcessor: ObservableObject {
         <jd>
         \(jd.isEmpty ? "(没有提供岗位描述)" : jd)
         </jd>
+        \(AnswerEngine.notesSection(answers.resume.notes))
         """
         var items = [QAItem?](repeating: nil, count: prepared.count)
         var finished = 0

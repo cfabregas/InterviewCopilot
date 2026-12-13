@@ -24,6 +24,11 @@ final class ResumeStore: ObservableObject {
     @Published private(set) var analyzing: Set<ResumeSlot> = []
     /// 岗位描述：每次面试前在面试助手页填写，只放在内存里，关掉 app 就清空
     @Published var jd = ""
+    /// 用户自己写的补充资料：预先准备的答案、想强调的经历、回答风格要求等。生成答案时一起交给模型，保存在本地
+    @Published var notes = "" {
+        didSet { if notes != oldValue { try? notes.write(to: Self.notesFile, atomically: true, encoding: .utf8) } }
+    }
+    private static let notesFile = AppPaths.root.appendingPathComponent("notes.txt")
 
     /// 两份简历的热词合并后存在这里，转写启动时读取
     static let termsDefaultsKey = "resumeTerms"
@@ -39,6 +44,7 @@ final class ResumeStore: ObservableObject {
             fileNames[slot] = defaults.string(forKey: slot.nameKey) ?? ""
             terms[slot] = (defaults.string(forKey: slot.termsKey) ?? "").split(separator: "\n").map(String.init)
         }
+        notes = (try? String(contentsOf: Self.notesFile, encoding: .utf8)) ?? ""
         // 早期版本会把岗位描述存成文件，现在不再保存，顺手删掉
         try? FileManager.default.removeItem(at: Self.jdFile)
     }

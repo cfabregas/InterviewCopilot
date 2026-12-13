@@ -1,14 +1,11 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// 简历管理页：导入、更换、清除两份简历，查看和编辑每份简历带来的热词，以及手动添加的热词。
+/// 简历管理页：导入、更换、清除两份简历，查看和编辑每份简历带来的热词，以及自己写的补充资料。
 struct ResumeManagerView: View {
     @ObservedObject var resume: ResumeStore
     @ObservedObject var answers: AnswerEngine
     let locked: Bool          // 面试进行中不允许改
-    @AppStorage(Terms.defaultsKey) private var manualTerms = ""
-
-    private var manualList: [String] { Terms.split(manualTerms) }
     private var totalCount: Int { Terms.load().count }
 
     var body: some View {
@@ -34,11 +31,25 @@ struct ResumeManagerView: View {
                     }
 
                     // 岗位描述移到了面试助手页的准备情况里，每场面试前填写
+                    // 补充资料：预先准备的答案、想强调的经历、回答要求，生成答案时一起参考
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionRule(title: L("手动添加的热词"))
-                        TermChips(terms: manualList, locked: locked) {
-                            manualTerms = $0.joined(separator: ", ")
+                        SectionRule(title: L("补充资料"))
+                        Text(L("生成答案时会参考这里的内容，优先于简历。可以写预先准备好的答案、想重点讲的经历、简历里没写的细节，或者对回答的要求。"))
+                            .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                        ZStack(alignment: .topLeading) {
+                            if resume.notes.isEmpty {
+                                Text(L("例如：\n问到离职原因时：想找远程团队，专注前端性能方向。\n问到期望薪资时：先问对方预算范围。\n回答尽量简短，先说结论。"))
+                                    .font(.system(size: 13)).foregroundStyle(Theme.muted.opacity(0.7))
+                                    .padding(.horizontal, 5).padding(.vertical, 1)
+                                    .allowsHitTesting(false)
+                            }
+                            TextEditor(text: $resume.notes)
+                                .font(.system(size: 13))
+                                .scrollContentBackground(.hidden)
                         }
+                        .frame(minHeight: 180)
+                        .surface(radius: 12, padding: 10)
                     }
                     .disabled(locked)
                     .frame(maxWidth: .infinity, alignment: .topLeading)

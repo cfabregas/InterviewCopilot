@@ -89,7 +89,7 @@ final class AnswerEngine: ObservableObject {
         generations = [:]
         cards = []
         llm = llmLine.makeClient()
-        systemPrompt = Self.makeSystemPrompt(mode: mode, resume: resume.text(for: mode), jd: resume.jd)
+        systemPrompt = Self.makeSystemPrompt(mode: mode, resume: resume.text(for: mode), jd: resume.jd, notes: resume.notes)
         guard enabled else { return }
         if llm == nil {
             Log.write("实时答案未启用：还没有填写\(llmLine.title)的密钥")
@@ -321,7 +321,7 @@ final class AnswerEngine: ObservableObject {
         return cardID
     }
 
-    static func makeSystemPrompt(mode: LanguageMode, resume: String, jd: String) -> String {
+    static func makeSystemPrompt(mode: LanguageMode, resume: String, jd: String, notes: String = "") -> String {
         let script = switch mode {
         case .enToZh: "用英文写一段口语化的回答，100–150 个单词"
         case .zhToEn: "用中文写一段口语化的回答，200–300 个字"
@@ -354,6 +354,23 @@ final class AnswerEngine: ObservableObject {
         <jd>
         \(jd.isEmpty ? "(没有提供岗位描述)" : jd)
         </jd>
+        \(Self.notesSection(notes))
+        """
+    }
+
+    /// 候选人自己写的补充资料：预先准备的答案和回答要求，和简历一样算真实材料
+    static func notesSection(_ notes: String) -> String {
+        let trimmed = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        return """
+
+        下面是候选人自己写的补充资料，可能包括预先准备好的答案、想重点讲的经历、简历里没写的细节，以及对回答的要求。
+        - 问题和其中准备好的答案对得上时，以它为准来组织回答，可以润色，但不要改变意思。
+        - 里面的经历和细节跟简历一样算真实材料，可以引用。
+        - 里面对回答风格、长度、侧重点的要求要遵守，但输出格式仍按上面的规定。
+        <notes>
+        \(trimmed)
+        </notes>
         """
     }
 }
