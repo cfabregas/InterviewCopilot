@@ -332,10 +332,6 @@ final class Checkup: ObservableObject {
         } else {
             keys = .ok(L("已填：") + filled.joined(separator: "、"))
         }
-        if KeyStore.has(LLMLine.saved.keyAccount) {
-            translation = .ok(L("用大模型翻译(%@ 快档)", "\(LLMLine.saved.title)"))
-            return
-        }
         guard #available(macOS 26, *) else {
             translation = KeyStore.has(LLMLine.saved.keyAccount)
                 ? .ok(L("系统低于 macOS 26，用大模型翻译"))
@@ -466,7 +462,7 @@ private struct CheckupPane: View {
         } right: {
             Section(L("配置")) {
                 row(L("密钥"), checkup.keys) { EmptyView() }
-                row(L("翻译"), checkup.translation) { EmptyView() }
+                row(L("本地翻译语言包"), checkup.translation) { EmptyView() }
                 row(L("简历"), .ok(ResumeSlot.allCases.map { L("%@%@", $0.title, resume.texts[$0] == nil ? L("未导入") : L("已导入")) }.joined(separator: L("，")))) { EmptyView() }
             }
         }

@@ -396,6 +396,5 @@
   "例如：\n问到离职原因时：想找远程团队，专注前端性能方向。\n问到期望薪资时：先问对方预算范围。\n回答尽量简短，先说结论。": "For example:\nWhy are you leaving: looking for a remote team focused on frontend performance.\nSalary expectations: ask for their budget first.\nKeep answers short and lead with the conclusion.",
   "删除「%@」？": "Delete “%@”?",
   "这场面试的全部记录和录音都会删除，删除后无法恢复。": "All records and recordings of this interview will be deleted. This can't be undone.",
-  "%@ 系统翻译出错，改用大模型翻译": "%@: system translation failed, using the language model instead",
-  "用大模型翻译(%@ 快档)": "Language model (%@, fast tier)"
+  "%@ 系统翻译出错，改用大模型翻译": "%@: system translation failed, using the language model instead"
 }

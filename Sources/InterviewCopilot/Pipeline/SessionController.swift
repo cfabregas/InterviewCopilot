@@ -96,14 +96,9 @@ final class SessionController: ObservableObject {
         do {
             if store == nil { store = Store.shared }
 
-            // 翻译：优先用大模型(快档)逐句翻译，质量比系统离线翻译好；没填大模型密钥时才用系统翻译。
-            // 自动识别模式按英文→中文准备，只翻英文句子
+            // 翻译：自动识别模式按英文→中文准备，只翻英文句子；语言包没装时只转写
             let pair = mode.translationPair
-            if let llm = LLMTranslator.make(mode: mode) {
-                translator = llm
-                translationNeedsDownload = false
-                Log.write("翻译：大模型(\(LLMLine.saved.title) 快档)")
-            } else if #available(macOS 26, *), !LocalASR.forceLegacy {
+            if #available(macOS 26, *), !LocalASR.forceLegacy {
                 let appleTranslator = AppleTranslator(source: pair.sourceLanguage, target: pair.targetLanguage)
                 switch await appleTranslator.prepare() {
                 case .ready:
