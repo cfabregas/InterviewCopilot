@@ -386,5 +386,8 @@
   "面试进行中，结束后可修改": "Editable after the interview ends",
   "未填写岗位描述，可在面试助手的准备情况中填写。": "No job description. Add one under Readiness on the Copilot page.",
   "可以粘贴岗位描述（JD）到此处，只针对当前面试生效": "Paste the job description (JD) here. It applies to this interview only.",
-  "听不到对方的声音。请到 系统设置 → 隐私与安全性 → 屏幕与系统音频录制，打开本应用的系统音频录制权限，然后重新开始。": "Can't hear the other side. Turn on system audio recording for this app in System Settings → Privacy & Security → Screen & System Audio Recording, then start again."
+  "听不到对方的声音。请到 系统设置 → 隐私与安全性 → 屏幕与系统音频录制，打开本应用的系统音频录制权限，然后重新开始。": "Can't hear the other side. Turn on system audio recording for this app in System Settings → Privacy & Security → Screen & System Audio Recording, then start again.",
+  "鼠标穿透": "Click-through",
+  "打开时鼠标点击会穿过悬浮窗；关掉后可以滚动答案、拖动悬浮窗。快捷键 %@": "When on, clicks pass through the overlay. Turn off to scroll answers or move the overlay. Shortcut %@",
+  "识别到的问题和答案会出现在这里": "Detected questions and answers appear here"
 }

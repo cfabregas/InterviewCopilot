@@ -144,6 +144,23 @@ struct SubtitleOverlayView: View {
     @ObservedObject var answers: AnswerEngine
 
     var body: some View {
+        // 左右两列：左边只放听译的字幕，右边放识别到的问题和答案；关掉实时答案时字幕占满整个宽度
+        GeometryReader { geometry in
+            HStack(alignment: .top, spacing: 0) {
+                subtitles
+                    .frame(width: answers.enabled ? geometry.size.width * 0.42 : geometry.size.width)
+                if answers.enabled {
+                    Rectangle().fill(.white.opacity(0.12)).frame(width: 1).padding(.vertical, 18)
+                    answerColumn.frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .modifier(OverlayBackground(opacity: settings.opacity))
+    }
+
+    // MARK: 左列：听译字幕
+
+    private var subtitles: some View {
         VStack(alignment: .leading, spacing: 10) {
             if controller.noSystemAudio && controller.isRunning {
                 // 系统声音一直是静音：通常是没有授权，或授权失效了
@@ -162,33 +179,63 @@ struct SubtitleOverlayView: View {
                         .font(.system(size: settings.fontSize * 0.75))
                         .foregroundStyle(.white.opacity(0.6))
                 }
-            }
-            let visible = Array(controller.lines.suffix(settings.maxLines))
-            ForEach(visible) { line in
-                // 越早的句子越淡，眼睛自然落在最新一句上
-                let latest = line.id == visible.last?.id
-                VStack(alignment: .leading, spacing: 3) {
-                    if !controller.mode.translates {
-                        // 自动识别只转写：原文就是主字幕
-                        Text(line.source)
-                            .font(.system(size: settings.fontSize, weight: latest ? .semibold : .regular))
-                            .foregroundStyle(.white.opacity(line.isFinal ? (latest ? 1 : 0.8) : 0.7))
-                            .lineSpacing(2)
-                    } else if settings.showSource {
-                        Text(line.source)
-                            .font(.system(size: settings.fontSize * 0.66))
-                            .foregroundStyle(.white.opacity(line.isFinal ? 0.62 : 0.45))
+                Spacer(minLength: 0)
+            } else {
+                // 一列滚动的字幕，最新的在底部；越早的越淡，眼睛自然落在最新一句上
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 10) {
+                            ForEach(controller.lines) { line in
+                                subtitleLine(line, latest: line.id == controller.lines.last?.id).id(line.id)
+                            }
+                        }
                     }
-                    if !line.translation.isEmpty {
-                        Text(line.translation)
-                            .font(.system(size: settings.fontSize, weight: latest ? .semibold : .regular))
-                            .foregroundStyle(.white.opacity(line.translationIsProvisional ? 0.6 : (latest ? 1 : 0.8)))
-                            .lineSpacing(2)
+                    .defaultScrollAnchor(.bottom)
+                    .onChange(of: controller.lines.last?.id) {
+                        guard let id = controller.lines.last?.id else { return }
+                        proxy.scrollTo(id, anchor: .bottom)
                     }
                 }
-                .fixedSize(horizontal: false, vertical: true)
             }
-            if !answers.cards.isEmpty {
+        }
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func subtitleLine(_ line: SubtitleLine, latest: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if !controller.mode.translates {
+                // 自动识别只转写：原文就是主字幕
+                Text(line.source)
+                    .font(.system(size: settings.fontSize, weight: latest ? .semibold : .regular))
+                    .foregroundStyle(.white.opacity(line.isFinal ? (latest ? 1 : 0.72) : 0.7))
+                    .lineSpacing(2)
+            } else if settings.showSource {
+                Text(line.source)
+                    .font(.system(size: settings.fontSize * 0.66))
+                    .foregroundStyle(.white.opacity(line.isFinal ? 0.62 : 0.45))
+            }
+            if !line.translation.isEmpty {
+                Text(line.translation)
+                    .font(.system(size: settings.fontSize, weight: latest ? .semibold : .regular))
+                    .foregroundStyle(.white.opacity(line.translationIsProvisional ? 0.6 : (latest ? 1 : 0.72)))
+                    .lineSpacing(2)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: 右列：问题和答案
+
+    private var answerColumn: some View {
+        Group {
+            if answers.cards.isEmpty {
+                Text(controller.isRunning ? L("识别到的问题和答案会出现在这里") : "")
+                    .font(.system(size: settings.fontSize * 0.7))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else {
                 // 所有答案按时间排成一列，新的在下面；有新答案时滚到底，往上滚可以看前面的
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -202,18 +249,15 @@ struct SubtitleOverlayView: View {
                         .padding(.bottom, 4)
                     }
                     .defaultScrollAnchor(.bottom)
-                    .scrollIndicators(.automatic)
                     .onChange(of: answers.cards.last?.id) {
                         guard let id = answers.cards.last?.id else { return }
                         withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(id, anchor: .bottom) }
                     }
                 }
-                .frame(maxHeight: .infinity)
             }
         }
         .padding(.horizontal, 20).padding(.vertical, 16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: answers.cards.isEmpty ? .topLeading : .bottomLeading)
-        .modifier(OverlayBackground(opacity: settings.opacity))
+        .frame(maxHeight: .infinity)
     }
 }
 

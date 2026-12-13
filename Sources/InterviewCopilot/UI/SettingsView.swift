@@ -198,7 +198,6 @@ private struct OverlaySettingsPane: View {
             Section(L("显示")) {
                 Toggle(L("面试进行中显示悬浮窗"), isOn: $settings.visible)
                 Toggle(L("显示原文"), isOn: $settings.showSource)
-                Stepper(L("显示最近 %@ 段", "\(settings.maxLines)"), value: $settings.maxLines, in: 1...8)
                 Slider(value: $settings.fontSize, in: 12...36) { Text(L("字号 %@", "\(Int(settings.fontSize))")) }
                 // 从 0 开始，滑块位置和百分比才对得上
                 Slider(value: $settings.opacity, in: 0...1) {

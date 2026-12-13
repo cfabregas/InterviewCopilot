@@ -63,7 +63,7 @@ struct MainView: View {
             Group {
                 switch navigator.page {
                 case .listen:
-                    ListenPage(navigator: navigator, controller: controller, log: log, answers: answers, resume: resume, checkup: checkup)
+                    ListenPage(navigator: navigator, controller: controller, log: log, answers: answers, resume: resume, checkup: checkup, overlay: settings)
                 case .mock:
                     MockInterviewView(mock: mock, resume: resume, navigator: navigator) { id in
                         reviewModel.selectedID = id

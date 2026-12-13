@@ -20,6 +20,7 @@ struct ListenPage: View {
     @ObservedObject var answers: AnswerEngine
     @ObservedObject var resume: ResumeStore
     @ObservedObject var checkup: Checkup
+    @ObservedObject var overlay: OverlaySettings
     @ObservedObject private var hotKeys = HotKeys.shared
 
     /// 日志区域是否展开(记住上次的选择)
@@ -113,6 +114,13 @@ struct ListenPage: View {
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .foregroundStyle(Theme.ink)
+
+                // 悬浮窗默认铺满屏幕：穿透时点得到后面的会议窗口，关掉穿透才能滚动、拖动悬浮窗
+                Toggle(L("鼠标穿透"), isOn: $overlay.clickThrough)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .foregroundStyle(Theme.ink)
+                    .help(L("打开时鼠标点击会穿过悬浮窗；关掉后可以滚动答案、拖动悬浮窗。快捷键 %@", hotKeys.display(.clickThrough)))
 
                 Spacer()
 
