@@ -157,7 +157,8 @@ final class AnswerEngine: ObservableObject {
 
         // 太短的一轮(寒暄、应答)不值得问模型
         let tooShort = mode.resolved(for: text) == .enToZh ? text.split(separator: " ").count < 4 : text.count < 6
-        if tooShort, already == nil { return }
+        // 但"Introduce yourself."这种一看就是问题的短句不能丢
+        if tooShort, already == nil, !Self.looksLikeQuestion(text) { return }
 
         // 这一轮之前的那张卡(不算这一轮自己预启动的)，用来判断追问
         let previous = cards.last(where: { $0.id != already && Date().timeIntervalSince($0.askedAt) < followUpWindow })
@@ -214,11 +215,15 @@ final class AnswerEngine: ObservableObject {
         guard trimmed.count >= 6 else { return false }
         if trimmed.hasSuffix("?") || trimmed.hasSuffix("？") { return true }
         let lower = trimmed.lowercased()
-        let starts = ["tell me", "describe", "explain", "walk me through", "talk about", "give me an example",
-                      "could you", "can you", "would you", "how ", "what ", "why ", "which ", "do you", "did you",
-                      "have you"]
+        // 祈使句也算：面试里"Introduce yourself""Share an example"和问句一样要回答
+        let starts = ["tell me", "tell us", "describe", "explain", "walk me through", "walk us through", "talk about",
+                      "talk me through", "give me an example", "give us an example", "introduce", "share", "go through",
+                      "please introduce", "please tell", "please describe", "please explain", "please share",
+                      "could you", "can you", "would you", "will you", "how ", "how's", "what ", "what's", "why ", "which ",
+                      "where ", "when ", "who ", "do you", "did you", "have you", "are you", "were you", "is there"]
         if starts.contains(where: { lower.hasPrefix($0) }) { return true }
-        let chinese = ["什么", "怎么", "如何", "为什么", "请介绍", "介绍一下", "讲讲", "说说", "谈谈", "讲一下", "说一下"]
+        let chinese = ["什么", "怎么", "如何", "为什么", "哪些", "哪个", "多少", "有没有", "是不是", "能不能", "会不会",
+                       "介绍", "讲讲", "说说", "谈谈", "聊聊", "讲一下", "说一下", "分享一下", "举个例子", "举例"]
         return chinese.contains(where: { trimmed.contains($0) })
     }
 
