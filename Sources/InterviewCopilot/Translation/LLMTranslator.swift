@@ -7,8 +7,7 @@ struct LLMTranslator: TranslationProvider {
 
     /// 没填大模型密钥时返回 nil
     static func make(mode: LanguageMode) -> LLMTranslator? {
-        guard mode.translates else { return nil }
-        return LLMLine.saved.makeClient().map { LLMTranslator(client: $0, mode: mode) }
+        LLMLine.saved.makeClient().map { LLMTranslator(client: $0, mode: mode.translationPair) }
     }
 
     func translate(_ text: String) async throws -> String {

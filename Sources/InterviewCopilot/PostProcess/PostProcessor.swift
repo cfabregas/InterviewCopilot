@@ -203,10 +203,10 @@ final class PostProcessor: ObservableObject {
     private func translate(_ session: SessionInfo) async throws -> String {
         guard let store else { return "跳过" }
         guard let llm = answers.llmLine.makeClient() else { return "跳过：没有填写大模型密钥" }
-        let utterances = store.utterances(session: session.id)
-        guard !utterances.isEmpty else { return "跳过：没有内容" }
-        guard session.mode.translates else { return "跳过：自动识别模式不翻译" }
-        let target = session.mode == .enToZh ? "简体中文" : "英文"
+        // 自动识别模式只翻英文的句子，中文的不翻
+        let utterances = store.utterances(session: session.id).filter { session.mode.shouldTranslate($0.text) }
+        guard !utterances.isEmpty else { return session.mode == .auto ? "跳过：没有英文内容" : "跳过：没有内容" }
+        let target = session.mode.translationPair == .enToZh ? "简体中文" : "英文"
         let terms = Terms.load()
         let system = """
         你在翻译一场面试的文字记录。把用户给出的每一行翻译成\(target)。

@@ -204,8 +204,8 @@ struct SubtitleOverlayView: View {
 
     private func subtitleLine(_ line: SubtitleLine, latest: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            if !controller.mode.translates {
-                // 自动识别只转写：原文就是主字幕
+            if !controller.mode.shouldTranslate(line.source) {
+                // 不翻译的句子(自动识别里的中文)：原文就是主字幕
                 Text(line.source)
                     .font(.system(size: settings.fontSize, weight: latest ? .semibold : .regular))
                     .foregroundStyle(.white.opacity(line.isFinal ? (latest ? 1 : 0.72) : 0.7))

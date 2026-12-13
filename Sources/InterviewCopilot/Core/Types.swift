@@ -32,7 +32,7 @@ func waitUpTo(_ seconds: Double, _ operation: @escaping @Sendable () async -> Vo
     }
 }
 
-/// 听译方向。auto 是自动识别中英文、只转写不翻译；本地转写一次只支持一种语言，中英混合留给云端线路。
+/// 听译方向。auto 是自动识别中英文：英文译成中文，中文不翻译；本地转写一次只支持一种语言，中英混合留给云端线路。
 enum LanguageMode: String, CaseIterable, Identifiable {
     case auto
     case enToZh
@@ -54,13 +54,17 @@ enum LanguageMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .auto: return L("自动识别(只转写)")
+        case .auto: return L("自动识别")
         case .enToZh: return L("英文 → 中文")
         case .zhToEn: return L("中文 → 英文")
         }
     }
 
-    var translates: Bool { self != .auto }
+    /// 实际用来翻译的方向：自动模式里只会把英文译成中文
+    var translationPair: LanguageMode { self == .auto ? .enToZh : self }
+
+    /// 这句话要不要翻译：自动模式只翻英文，中文原样显示
+    func shouldTranslate(_ text: String) -> Bool { self != .auto || resolved(for: text) == .enToZh }
 
     /// 交给转写线路的语言。自动模式用 "mul"，各条线路自己决定怎么做多语言识别。
     var sourceLocale: Locale {

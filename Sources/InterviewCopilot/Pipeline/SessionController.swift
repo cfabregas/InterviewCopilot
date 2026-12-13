@@ -96,12 +96,10 @@ final class SessionController: ObservableObject {
         do {
             if store == nil { store = Store.shared }
 
-            // 翻译：自动识别模式只转写；语言包没装时也只转写
-            if !mode.translates {
-                translator = nil
-                translationNeedsDownload = false
-            } else if #available(macOS 26, *), !LocalASR.forceLegacy {
-                let appleTranslator = AppleTranslator(source: mode.sourceLanguage, target: mode.targetLanguage)
+            // 翻译：自动识别模式按英文→中文准备，只翻英文句子；语言包没装时只转写
+            let pair = mode.translationPair
+            if #available(macOS 26, *), !LocalASR.forceLegacy {
+                let appleTranslator = AppleTranslator(source: pair.sourceLanguage, target: pair.targetLanguage)
                 switch await appleTranslator.prepare() {
                 case .ready:
                     translator = appleTranslator
@@ -389,7 +387,7 @@ final class SessionController: ObservableObject {
 
     /// 定稿句段的翻译：结果上屏后不再改动
     private func translateFinal(lineID: Int, segmentID: Int64, text: String) {
-        guard let translator else { return }
+        guard let translator, mode.shouldTranslate(text) else { return }
         let started = Date()
         let task = Task { [weak self] in
             do {
@@ -417,6 +415,7 @@ final class SessionController: ObservableObject {
               let lineID = openLineID,
               let line = lines.first(where: { $0.id == lineID }) else { return }
         let text = line.source
+        guard mode.shouldTranslate(text) else { return }
         // 只有一两个词时翻出来多半是错的(例如 "Let" 被译成"擦网球")，等内容多一点再翻
         let enough = mode.resolved(for: text) == .enToZh ? text.split(separator: " ").count >= 3 : text.count >= 4
         guard enough else { return }

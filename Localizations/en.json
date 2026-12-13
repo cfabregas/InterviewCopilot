@@ -358,8 +358,6 @@
   "只放麦克风": "Mic only",
   "两条一起": "Both tracks",
   "外放时麦克风里已经录到了对方的声音，只放麦克风就不会有回声": "When you used speakers, the mic already recorded the other side, so playing the mic alone avoids the echo.",
-  "自动识别(只转写)": "Auto-detect (transcribe only)",
-  "自动识别中英文，只转写不翻译": "Detect English and Chinese automatically, transcribe without translating",
   "切换到翻译": "Switch to translation",
   "翻译": "Translate",
   "中英文简历都用(%@，%@)": "Using both resumes (%@, %@)",
@@ -389,5 +387,7 @@
   "听不到对方的声音。请到 系统设置 → 隐私与安全性 → 屏幕与系统音频录制，打开本应用的系统音频录制权限，然后重新开始。": "Can't hear the other side. Turn on system audio recording for this app in System Settings → Privacy & Security → Screen & System Audio Recording, then start again.",
   "鼠标穿透": "Click-through",
   "打开时鼠标点击会穿过悬浮窗；关掉后可以滚动答案、拖动悬浮窗。快捷键 %@": "When on, clicks pass through the overlay. Turn off to scroll answers or move the overlay. Shortcut %@",
-  "识别到的问题和答案会出现在这里": "Detected questions and answers appear here"
+  "识别到的问题和答案会出现在这里": "Detected questions and answers appear here",
+  "自动识别": "Auto-detect",
+  "自动识别中英文：英文翻译成中文，中文不翻译": "Detects English and Chinese: English is translated into Chinese, Chinese is left as is"
 }

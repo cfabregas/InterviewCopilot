@@ -90,7 +90,7 @@ struct ListenPage: View {
                 } else {
                     ForEach(controller.lines.suffix(2)) { line in
                         VStack(alignment: .leading, spacing: 2) {
-                            if !controller.mode.translates {
+                            if !controller.mode.shouldTranslate(line.source) {
                                 Text(line.source).font(Theme.script(19)).foregroundStyle(Theme.ink).lineLimit(2)
                             } else {
                                 Text(line.source).font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(1)
@@ -165,7 +165,7 @@ struct ListenPage: View {
                     Button(L("去处理")) { open("checkup") }.buttonStyle(LinkButtonStyle())
                 }
             }
-            if controller.translationNeedsDownload && controller.mode.translates {
+            if controller.translationNeedsDownload {
                 row(L("翻译语言包"), L("还没有安装，现在只能转写"), good: false) {
                     Button(L("下载")) {
                         downloadRequest += 1
@@ -336,7 +336,7 @@ private struct TranslationDownload: ViewModifier {
     }
 }
 
-/// 听译方向：左边「自动」只转写不翻译；右边「英文 ⇄ 中文」两种语言位置固定，
+/// 听译方向：左边「自动」识别中英文，英文译成中文、中文不翻译；右边「英文 ⇄ 中文」两种语言位置固定，
 /// 中间上下两支箭头只亮当前方向那支。点右边：从自动切过来时用上次的方向，已经在翻译时互换方向。
 struct LanguageSwapControl: View {
     @Binding var mode: LanguageMode
@@ -358,7 +358,7 @@ struct LanguageSwapControl: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(L("自动识别中英文，只转写不翻译"))
+            .help(L("自动识别中英文：英文翻译成中文，中文不翻译"))
             .accessibilityLabel(LanguageMode.auto.title)
             .accessibilityAddTraits(auto ? .isSelected : [])
 
