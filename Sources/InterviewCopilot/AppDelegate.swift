@@ -14,7 +14,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let navigator = Navigator()
     private lazy var mock = MockInterview(answers: answers, resume: resume, post: post)
     private let checkup = Checkup()
-    private var cardObserver: AnyCancellable?
     private var runningObserver: AnyCancellable?
     private let settings = OverlaySettings()
     private let logStore = LogStore()
@@ -80,14 +79,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 NSApp.activate(ignoringOtherApps: true)
             }
             Log.write("窗口切换：面试\(running ? "开始" : "结束")，悬浮窗\(self.overlay.isVisible ? "显示" : "收起")，主窗口\(self.window.isMiniaturized ? "已最小化" : "显示")")
-        }
-        // 答案卡出现时悬浮窗不够高就向下撑开(保持顶边不动)，否则答案会被裁掉
-        cardObserver = answers.$card.map { $0 != nil }.removeDuplicates().sink { [weak self] showing in
-            guard showing, let panel = self?.overlay, panel.frame.height < 460 else { return }
-            var frame = panel.frame
-            frame.origin.y -= 460 - frame.height
-            frame.size.height = 460
-            panel.setFrame(frame, display: true, animate: false)
         }
 
         // 会话结束后自动做会后处理(可在主窗口关掉)；太短或什么都没听到的不处理
@@ -472,11 +463,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             "你们看板里有几十个图表的时候，是怎么做性能优化的？",
             englishSentences[2],
         ]
-        let sentences = switch controller.mode {
+        // --followup：一个问题、紧跟一句追问、再一个新问题，检查追问会不会并进上一张卡
+        let followUpSentences = [
+            "请先介绍一下你最近做过的一个有挑战性的项目。",
+            "这个项目里你具体负责哪一块？能举个具体的例子吗？",
+            "好的。那你和同事在技术方案上有分歧的时候，是怎么处理的？",
+        ]
+        let byMode = switch controller.mode {
         case .auto: mixedSentences
         case .zhToEn: chineseSentences
         case .enToZh: englishSentences
         }
+        let sentences = CommandLine.arguments.contains("--followup") ? followUpSentences : byMode
         for sentence in sentences {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 let say = Process()
@@ -489,6 +487,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             try? await Task.sleep(nanoseconds: 1_200_000_000 + pauseSeconds * 1_000_000_000)
         }
         try? await Task.sleep(nanoseconds: 2_000_000_000)
+        // 等还在写的答案写完，再看一共几张卡
+        for _ in 0..<40 where answers.cards.contains(where: \.isStreaming) {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        Log.write("自测答案卡：\(answers.cards.count) 张")
+        for card in answers.cards {
+            Log.write("  卡片：\(card.question.replacingOccurrences(of: "\n", with: " / "))，\(card.text.count) 字\(card.error.map { "，失败 \($0)" } ?? "")")
+        }
         await controller.stop()
 
         let finals = controller.lines.filter(\.isFinal)

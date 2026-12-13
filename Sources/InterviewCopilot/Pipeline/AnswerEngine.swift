@@ -1,8 +1,11 @@
 import Foundation
 
 /// 悬浮窗上的答案卡
-struct AnswerCard {
+struct AnswerCard: Identifiable {
+    let id = UUID()
     var question: String
+    /// 开始生成的时间：判断下一个问题是不是紧跟着的追问
+    var askedAt = Date()
     var text = ""
     var isStreaming = true
     var error: String?
@@ -33,9 +36,11 @@ struct AnswerCard {
 /// - 句子一看就是问题时不等这一轮结束，立刻开始生成答案(预启动)；
 /// - 一轮结束后用小模型确认是不是问题：不是就撤掉预启动的答案，是而没预启动的就补上；
 /// - 快捷键可以随时对上一轮发言强制生成答案。
+/// 所有答案都保留，按时间顺序排成一列；新问题不会顶掉还没写完的旧答案。
+/// 紧跟着上一个问题的追问、换个说法重问，不另起一张卡，而是并进上一张重新生成。
 @MainActor
 final class AnswerEngine: ObservableObject {
-    @Published var card: AnswerCard?
+    @Published var cards: [AnswerCard] = []
     @Published var enabled = UserDefaults.standard.object(forKey: "answersEnabled") as? Bool ?? true {
         didSet { UserDefaults.standard.set(enabled, forKey: "answersEnabled") }
     }
@@ -56,13 +61,17 @@ final class AnswerEngine: ObservableObject {
     private var speaking = false
     private var turnTimer: Task<Void, Never>?
     private var lastTurn = ""
-    /// 当前这一轮里已经预启动了答案的问题文本
-    private var prestarted: String?
+    /// 当前这一轮里已经预启动的答案卡
+    private var prestarted: UUID?
 
-    private var generation: Task<Void, Never>?
-    private var generationID = 0
-    private var asked: [String] = []
+    /// 每张卡各自的生成任务和代次(重新生成时代次加一，旧的输出就作废)
+    private var tasks: [UUID: Task<Void, Never>] = [:]
+    private var generations: [UUID: Int] = [:]
     private let turnGap: TimeInterval = 1.2
+    /// 上一张卡开始后这么久之内的发言，先判断是不是追问，再决定要不要另起一张
+    private let followUpWindow: TimeInterval = 90
+    /// 上一张卡开始后这么久之内不预启动，等这一轮说完判断清楚再说，避免追问闪出一张卡又撤掉
+    private let quietAfterCard: TimeInterval = 20
 
     init(resume: ResumeStore) {
         self.resume = resume
@@ -75,8 +84,10 @@ final class AnswerEngine: ObservableObject {
         turn = []
         lastTurn = ""
         prestarted = nil
-        asked = []
-        card = nil
+        for task in tasks.values { task.cancel() }
+        tasks = [:]
+        generations = [:]
+        cards = []
         llm = llmLine.makeClient()
         systemPrompt = Self.makeSystemPrompt(mode: mode, resume: resume.text(for: mode), jd: resume.jd)
         guard enabled else { return }
@@ -104,12 +115,20 @@ final class AnswerEngine: ObservableObject {
         if endMs >= 0 { turnEndMs = endMs }
         guard enabled, llm != nil else { armTurnTimer(); return }
 
-        // 预启动：这句话一看就是问题，不等这一轮结束
+        // 预启动：这句话一看就是问题，不等这一轮结束。
+        // 同一轮里再出现问句，就在同一张卡上按整轮内容重新生成；
+        // 刚出过一张卡时不预启动，可能只是追问，等这一轮说完再判断
         if Self.looksLikeQuestion(text) {
             let question = joinSpeech(turn)
-            prestarted = question
-            Log.write("问题预启动：\(question)")
-            startAnswer(question: question, heardAt: Date())
+            if let id = prestarted {
+                Log.write("问题预启动(同一轮补充)：\(question)")
+                startAnswer(question: question, heardAt: Date(), into: id)
+            } else if let last = cards.last, Date().timeIntervalSince(last.askedAt) < quietAfterCard {
+                // 等 closeTurn 判断
+            } else {
+                Log.write("问题预启动：\(question)")
+                prestarted = startAnswer(question: question, heardAt: Date())
+            }
         }
         armTurnTimer()
     }
@@ -140,17 +159,28 @@ final class AnswerEngine: ObservableObject {
         let tooShort = mode.resolved(for: text) == .enToZh ? text.split(separator: " ").count < 4 : text.count < 6
         if tooShort, already == nil { return }
 
-        let isQuestion = await classify(text, using: llm)
+        // 这一轮之前的那张卡(不算这一轮自己预启动的)，用来判断追问
+        let previous = cards.last(where: { $0.id != already && Date().timeIntervalSince($0.askedAt) < followUpWindow })
+        let kind = await classify(text, previous: previous?.question, using: llm)
         guard !Task.isCancelled else { return }
-        switch (isQuestion, already != nil) {
-        case (true, false):
-            Log.write("问题检出(分类)：\(text)")
-            startAnswer(question: text, heardAt: Date())
-        case (false, true):
-            Log.write("分类判定不是问题，撤掉预启动的答案：\(text)")
-            cancelAnswer()
-        default:
-            break
+        switch kind {
+        case .other:
+            if let already {
+                Log.write("分类判定不是问题，撤掉预启动的答案：\(text)")
+                removeCard(already)
+            }
+        case .followUp:
+            guard let previous else { break }   // classify 没有上一题时不会返回追问
+            // 追问或换个说法重问：并进上一张卡，按两段话一起重新生成
+            if let already { removeCard(already) }
+            let merged = previous.question + "\n追问：" + text
+            Log.write("判定为追问，并入上一题重新生成：\(text)")
+            startAnswer(question: merged, heardAt: Date(), into: previous.id)
+        case .newQuestion:
+            if already == nil {
+                Log.write("问题检出(分类)：\(text)")
+                startAnswer(question: text, heardAt: Date())
+            }
         }
     }
 
@@ -170,8 +200,10 @@ final class AnswerEngine: ObservableObject {
         startAnswer(question: question, heardAt: Date())
     }
 
+    /// 快捷键：关掉最新的一张答案卡(还在写的就停下)
     func dismissCard() {
-        cancelAnswer()
+        guard let last = cards.last else { return }
+        removeCard(last.id)
     }
 
     // MARK: - 判断是不是问题
@@ -190,72 +222,103 @@ final class AnswerEngine: ObservableObject {
         return chinese.contains(where: { trimmed.contains($0) })
     }
 
-    private func classify(_ text: String, using llm: LLMClient) async -> Bool {
-        let system = """
-        你在帮候选人听面试。判断面试官下面这段话，是否在向候选人提问，或者要求候选人讲述、解释、举例、设计方案。
-        寒暄、过渡语、面试官自己的陈述或介绍，都不算。
-        只输出一个词：question 或 other。
+    enum TurnKind { case newQuestion, followUp, other }
+
+    /// 用小模型判断这一轮发言：新问题、对上一题的追问，还是不用回答
+    private func classify(_ text: String, previous: String?, using llm: LLMClient) async -> TurnKind {
+        var system = """
+        你在帮候选人听面试。判断面试官下面这段话属于哪一类：
+        question：向候选人提出一个新问题，或者要求候选人讲述、解释、举例、设计方案。
+        other：寒暄、过渡语、对候选人回答的回应(好的、明白了、不错)、面试官自己的陈述或介绍。
         """
+        if previous != nil {
+            system += """
+
+            followup：只在这段话明显接着上一个问题往下问时才选，例如：要求就上一个问题补充细节或举例("具体是怎么做的""能举个例子吗""你在里面负责什么")、换个说法重复同一个问题、给上一个问题加限定条件或澄清。通常会用"这个""刚才""那""具体"之类的词指回上一个问题。
+            换了一个话题、问了另一项技能或另一段经历、问了一个可以单独回答的问题，都算 question，即使和上一个问题有关联。
+            拿不准时选 question。
+            """
+        }
+        system += "\n只输出一个词：question、followup 或 other。"
+        let user = (previous.map { "上一个问题：\n\($0)\n\n" } ?? "") + "面试官刚才说：\n\(text)"
         do {
-            let reply = try await llm.complete(system: system, user: text, tier: .fast)
-            return reply.lowercased().contains("question")
+            let reply = try await llm.complete(system: system, user: user, tier: .fast).lowercased()
+            if reply.contains("followup") || reply.contains("follow-up") { return previous == nil ? .newQuestion : .followUp }
+            if reply.contains("question") { return .newQuestion }
+            return .other
         } catch {
             Log.write("问题分类失败：\(error)")
-            // 分类失败时保持现状：预启动的继续，没预启动的不补
-            return prestartedFallback(text)
+            // 分类失败时按句式判断
+            return Self.looksLikeQuestion(text) ? .newQuestion : .other
         }
-    }
-
-    private func prestartedFallback(_ text: String) -> Bool {
-        Self.looksLikeQuestion(text)
     }
 
     // MARK: - 答案生成
 
-    private func cancelAnswer() {
-        generationID += 1
-        generation?.cancel()
-        generation = nil
-        card = nil
+    private func removeCard(_ id: UUID) {
+        tasks[id]?.cancel()
+        tasks[id] = nil
+        generations[id] = nil
+        cards.removeAll { $0.id == id }
+        if prestarted == id { prestarted = nil }
     }
 
-    private func startAnswer(question: String, heardAt: Date) {
-        guard let llm else { return }
-        generation?.cancel()
-        generationID += 1
-        let id = generationID
-        card = AnswerCard(question: question)
-        let previous = asked.suffix(4)
+    /// 开始生成答案。into 给出时在那张卡上重新生成(问题合并或同一轮补充)，否则在最后新加一张。
+    @discardableResult
+    private func startAnswer(question: String, heardAt: Date, into existing: UUID? = nil) -> UUID? {
+        guard let llm else { return nil }
+        let cardID: UUID
+        if let existing, let index = cards.firstIndex(where: { $0.id == existing }) {
+            cardID = existing
+            tasks[cardID]?.cancel()
+            cards[index].question = question
+            cards[index].text = ""
+            cards[index].error = nil
+            cards[index].isStreaming = true
+        } else {
+            let card = AnswerCard(question: question)
+            cardID = card.id
+            cards.append(card)
+        }
+        let generation = (generations[cardID] ?? 0) + 1
+        generations[cardID] = generation
+
+        let previous = cards.filter { $0.id != cardID }.suffix(4).map(\.question)
         let user = (previous.isEmpty ? "" : "本场面试已经问过的问题：\n" + previous.map { "- \($0)" }.joined(separator: "\n") + "\n\n")
             + "面试官刚才说：\n\(question)"
         let system = systemPrompt
         let endMs = turnEndMs
 
-        generation = Task { [weak self] in
+        tasks[cardID] = Task { @MainActor [weak self] in
             var gotFirst = false
             var full = ""
+            @MainActor func current(_ engine: AnswerEngine) -> Int? {
+                engine.generations[cardID] == generation ? engine.cards.firstIndex(where: { $0.id == cardID }) : nil
+            }
             do {
                 for try await piece in llm.stream(system: system + L10n.shared.promptNote, user: user, tier: .strong) {
-                    guard let self, self.generationID == id else { return }
+                    guard let self, let index = current(self) else { return }
                     if !gotFirst {
                         gotFirst = true
                         Log.write("答案首字延迟 \(Int(Date().timeIntervalSince(heardAt) * 1000)) ms")
                     }
                     full += piece
-                    self.card?.text = full
+                    self.cards[index].text = full
                 }
-                guard let self, self.generationID == id else { return }
-                self.card?.isStreaming = false
-                self.asked.append(question)
+                guard let self, let index = current(self) else { return }
+                self.cards[index].isStreaming = false
+                self.tasks[cardID] = nil
                 Log.write("答案完成(\(Int(Date().timeIntervalSince(heardAt) * 1000)) ms，\(full.count) 字)：\n\(full)")
                 self.onAnswered?(question, full, endMs)
             } catch {
-                guard let self, self.generationID == id, !Task.isCancelled else { return }
-                self.card?.isStreaming = false
-                self.card?.error = "\(error)"
+                guard let self, let index = current(self), !Task.isCancelled else { return }
+                self.cards[index].isStreaming = false
+                self.cards[index].error = "\(error)"
+                self.tasks[cardID] = nil
                 Log.write("答案生成失败：\(error)")
             }
         }
+        return cardID
     }
 
     static func makeSystemPrompt(mode: LanguageMode, resume: String, jd: String) -> String {

@@ -44,10 +44,9 @@ final class OverlaySettings: ObservableObject {
 /// 字幕悬浮窗：不抢焦点，浮在所有窗口和全屏应用之上，默认不出现在截屏和屏幕共享里。
 final class OverlayPanel: NSPanel {
     init(content: some View) {
+        // 默认铺满主屏幕(不盖菜单栏和程序坞)：答案是一列可以滚动的卡片，需要大的地方
         let screen = NSScreen.screens[0].visibleFrame
-        let size = NSSize(width: 760, height: 230)
-        let rect = NSRect(x: screen.midX - size.width / 2, y: screen.maxY - size.height - 12,
-                          width: size.width, height: size.height)
+        let rect = screen
         super.init(contentRect: rect,
                    styleMask: [.nonactivatingPanel, .borderless, .resizable],
                    backing: .buffered, defer: false)
@@ -60,14 +59,15 @@ final class OverlayPanel: NSPanel {
         isMovableByWindowBackground = true
         sharingType = .none   // 启动后由 AppDelegate 按保存的设置再设一次
         minSize = NSSize(width: 360, height: 90)
-        maxSize = NSSize(width: 1600, height: 600)
+        maxSize = NSSize(width: 10000, height: 10000)
         let hosting = DraggableHostingView(rootView: content)
         // 不让字幕内容反过来撑大窗口：否则字幕一多窗口会被撑到几千点高，文字跑到屏幕外
         hosting.sizingOptions = []
         contentView = hosting
-        setFrameAutosaveName("SubtitleOverlay")
-        // 上次保存的位置如果异常(过大或不在屏幕内)，回到默认位置
-        if frame.height > maxSize.height || frame.width > maxSize.width || !screen.contains(frame) {
+        // 换了新的保存名字：以前保存的小窗口位置不再沿用，第一次打开就是铺满屏幕
+        setFrameAutosaveName("SubtitleOverlayFull")
+        // 上次保存的位置如果异常(不在屏幕内)，回到默认位置
+        if !screen.contains(frame) {
             setFrame(rect, display: false)
         }
     }
@@ -188,12 +188,31 @@ struct SubtitleOverlayView: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
-            if let card = answers.card {
-                AnswerCardView(card: card, fontSize: settings.fontSize)
+            if !answers.cards.isEmpty {
+                // 所有答案按时间排成一列，新的在下面；有新答案时滚到底，往上滚可以看前面的
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 12) {
+                            ForEach(answers.cards) { card in
+                                AnswerCardView(card: card, fontSize: settings.fontSize)
+                                    .opacity(card.id == answers.cards.last?.id ? 1 : 0.82)
+                                    .id(card.id)
+                            }
+                        }
+                        .padding(.bottom, 4)
+                    }
+                    .defaultScrollAnchor(.bottom)
+                    .scrollIndicators(.automatic)
+                    .onChange(of: answers.cards.last?.id) {
+                        guard let id = answers.cards.last?.id else { return }
+                        withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(id, anchor: .bottom) }
+                    }
+                }
+                .frame(maxHeight: .infinity)
             }
         }
         .padding(.horizontal, 20).padding(.vertical, 16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: answers.cards.isEmpty ? .topLeading : .bottomLeading)
         .modifier(OverlayBackground(opacity: settings.opacity))
     }
 }
