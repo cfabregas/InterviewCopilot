@@ -117,6 +117,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 NSApp.terminate(nil)
             }
         }
+        // 自测：同一批句子分别用系统离线翻译和大模型翻译，对比译文和耗时，结果写进日志
+        if CommandLine.arguments.contains("--translate-compare") {
+            Task { await runTranslateCompare(); NSApp.terminate(nil) }
+        }
         // 自测：把最新一场有录音的面试导出成混合录音，--audio-export-test=<输出路径>
         if let arg = CommandLine.arguments.first(where: { $0.hasPrefix("--audio-export-test=") }) {
             let out = URL(fileURLWithPath: String(arg.dropFirst(20)))
@@ -523,5 +527,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Log.write("=== 自测结束 ===")
         try? await Task.sleep(nanoseconds: 500_000_000)
         NSApp.terminate(nil)
+    }
+}
+
+extension AppDelegate {
+    func runTranslateCompare() async {
+        let english = [
+            "Thanks for joining us today. Could you start by telling me a bit about yourself?",
+            "What's the main reason you decided to leave the company?",
+            "Walk me through how you'd optimize the first-screen load time of a Next.js app with SSR.",
+            "How did you handle high-frequency price updates in the copy trading module without dropping frames?",
+            "Why did you pick Zustand over Redux for state management?",
+            "Tell me about a time you disagreed with your product manager and how you resolved it.",
+            "So, um, if the WebSocket connection drops, like, how do you make sure the chart doesn't show stale data?",
+            "That makes sense.",
+            "We're a fully remote team spread across three time zones, so async communication is pretty important here.",
+            "Do you have any questions for us?",
+        ]
+        let chinese = [
+            "你为什么想离开现在的公司？",
+            "说一下你在 LBank 做跟单交易模块时遇到的最大挑战。",
+            "如果让你从零设计一个组件库，你会怎么推广到其他团队？",
+        ]
+        Log.write("=== 翻译对比开始 ===")
+        for (mode, sentences) in [(LanguageMode.enToZh, english), (.zhToEn, chinese)] {
+            let llm = LLMTranslator.make(mode: mode)
+            var apple: TranslationProvider?
+            if #available(macOS 26, *) {
+                let t = AppleTranslator(source: mode.sourceLanguage, target: mode.targetLanguage)
+                if case .ready = await t.prepare() { apple = t }
+            }
+            for text in sentences {
+                func run(_ t: TranslationProvider?) async -> String {
+                    guard let t else { return "(不可用)" }
+                    let start = Date()
+                    do {
+                        let out = try await t.translate(text)
+                        return "\(out)  [\(Int(Date().timeIntervalSince(start) * 1000)) ms]"
+                    } catch { return "(失败：\(error))" }
+                }
+                Log.write("翻译对比｜原文｜\(text)")
+                Log.write("翻译对比｜本地｜\(await run(apple))")
+                Log.write("翻译对比｜模型｜\(await run(llm))")
+            }
+        }
+        Log.write("=== 翻译对比结束 ===")
     }
 }
