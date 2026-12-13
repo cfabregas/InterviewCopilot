@@ -577,6 +577,11 @@ extension AppDelegate {
                 Log.write("翻译对比｜原文｜\(text)")
                 Log.write("翻译对比｜本地｜\(await run(apple))")
                 Log.write("翻译对比｜模型｜\(await run(llm))")
+                if let key = KeyStore.get(LLMLine.qwen.keyAccount) {
+                    for model in ["qwen-mt-lite", "qwen-mt-flash", "qwen-mt-plus"] {
+                        Log.write("翻译对比｜\(model)｜\(await run(QwenMTTranslator(apiKey: key, model: model, mode: mode)))")
+                    }
+                }
             }
         }
         Log.write("=== 翻译对比结束 ===")
