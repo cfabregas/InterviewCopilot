@@ -164,6 +164,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if CommandLine.arguments.contains("--mock-test") {
             Task { await runMockTest() }
         }
+        // 自测：用真实的答案提示词(含简历)比较几个模型生成答案的速度，--answer-bench=模型1,模型2,...
+        if let arg = CommandLine.arguments.first(where: { $0.hasPrefix("--answer-bench=") }) {
+            let models = arg.dropFirst(15).split(separator: ",").map(String.init)
+            Task { await runAnswerBench(models: models); NSApp.terminate(nil) }
+        }
         // 自测：检测可用的通义千问模型，结果写进日志后退出
         if CommandLine.arguments.contains("--probe-models") {
             Task {
@@ -574,3 +579,37 @@ extension AppDelegate {
         Log.write("=== 翻译对比结束 ===")
     }
 }
+
+extension AppDelegate {
+    func runAnswerBench(models: [String]) async {
+        guard let key = KeyStore.get(LLMLine.qwen.keyAccount) else { Log.write("答案测速：没有阿里云密钥"); return }
+        let questions: [(LanguageMode, String)] = [
+            (.enToZh, "How did you handle high-frequency price updates in the copy trading module without dropping frames?"),
+            (.zhToEn, "你为什么想离开现在的公司？"),
+        ]
+        Log.write("=== 答案测速开始 ===")
+        for model in models {
+            for (mode, question) in questions {
+                let system = AnswerEngine.makeSystemPrompt(mode: mode, resume: resume.text(for: mode), jd: "", notes: resume.notes)
+                let llm = QwenLLM(apiKey: key, modelOverride: model)
+                let start = Date()
+                var first: Int?, pointsDone: Int?, full = ""
+                do {
+                    for try await piece in llm.stream(system: system + L10n.shared.promptNote, user: "面试官刚才说：\n\(question)", tier: .strong) {
+                        let ms = Int(Date().timeIntervalSince(start) * 1000)
+                        if first == nil, !piece.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { first = ms }
+                        full += piece
+                        if pointsDone == nil, full.contains("---") { pointsDone = ms }
+                    }
+                    let total = Int(Date().timeIntervalSince(start) * 1000)
+                    Log.write("答案测速｜\(model)｜\(mode == .enToZh ? "英文题" : "中文题")｜首字 \(first ?? -1) ms｜要点完 \(pointsDone ?? -1) ms｜全部 \(total) ms｜\(full.count) 字")
+                    Log.write("答案测速内容｜\(model)｜\(full.replacingOccurrences(of: "\n", with: " ⏎ "))")
+                } catch {
+                    Log.write("答案测速｜\(model)｜失败：\(error)")
+                }
+            }
+        }
+        Log.write("=== 答案测速结束 ===")
+    }
+}
+
