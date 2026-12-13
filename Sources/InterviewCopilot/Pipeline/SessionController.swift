@@ -111,6 +111,11 @@ final class SessionController: ObservableObject {
                 case .unsupported:
                     translator = nil
                     Log.write("系统不支持该语言对的本地翻译，本次只转写。")
+                case .broken:
+                    // 系统翻译用不了时改用大模型翻译，免得整场只有原文
+                    translator = LLMTranslator.make(mode: mode)
+                    translationNeedsDownload = false
+                    Log.write(translator == nil ? "系统翻译用不了，也没有大模型密钥，本次只转写。" : "系统翻译用不了，本次改用大模型翻译。")
                 }
             } else {
                 // 系统翻译要 macOS 26：更早的系统用大模型翻译

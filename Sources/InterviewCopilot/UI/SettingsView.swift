@@ -348,6 +348,9 @@ final class Checkup: ObservableObject {
                     parts.append(L("%@ 未下载", "\(mode.title)"))
                     missing = true
                 case .unsupported: parts.append(L("%@ 系统不支持", "\(mode.title)"))
+                case .broken:
+                    parts.append(L("%@ 系统翻译出错，改用大模型翻译", "\(mode.title)"))
+                    missing = true
                 }
             }
             translation = missing ? .warning(parts.joined(separator: L("，"))) : .ok(parts.joined(separator: L("，")))

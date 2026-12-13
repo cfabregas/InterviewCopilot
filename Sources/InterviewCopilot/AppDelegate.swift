@@ -104,6 +104,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let arg = CommandLine.arguments.first(where: { $0.hasPrefix("--echo-test=") }) {
             Task { await runEchoTest(URL(fileURLWithPath: String(arg.dropFirst(12)))) }
         }
+        // 自测：用大模型翻译一句，--translate-test=<英文句子>
+        if let arg = CommandLine.arguments.first(where: { $0.hasPrefix("--translate-test=") }) {
+            let text = String(arg.dropFirst(17))
+            Task {
+                if let translator = LLMTranslator.make(mode: .auto) {
+                    do { Log.write("翻译自测：\(text) → \(try await translator.translate(text))") }
+                    catch { Log.write("翻译自测失败：\(error)") }
+                } else {
+                    Log.write("翻译自测：没有大模型密钥")
+                }
+                NSApp.terminate(nil)
+            }
+        }
         // 自测：把最新一场有录音的面试导出成混合录音，--audio-export-test=<输出路径>
         if let arg = CommandLine.arguments.first(where: { $0.hasPrefix("--audio-export-test=") }) {
             let out = URL(fileURLWithPath: String(arg.dropFirst(20)))

@@ -395,5 +395,6 @@
   "生成答案时会参考这里的内容，优先于简历。可以写预先准备好的答案、想重点讲的经历、简历里没写的细节，或者对回答的要求。": "Answers use what you write here, ahead of your resume. Add prepared answers, experiences to highlight, details missing from your resume, or how answers should sound.",
   "例如：\n问到离职原因时：想找远程团队，专注前端性能方向。\n问到期望薪资时：先问对方预算范围。\n回答尽量简短，先说结论。": "For example:\nWhy are you leaving: looking for a remote team focused on frontend performance.\nSalary expectations: ask for their budget first.\nKeep answers short and lead with the conclusion.",
   "删除「%@」？": "Delete “%@”?",
-  "这场面试的全部记录和录音都会删除，删除后无法恢复。": "All records and recordings of this interview will be deleted. This can't be undone."
+  "这场面试的全部记录和录音都会删除，删除后无法恢复。": "All records and recordings of this interview will be deleted. This can't be undone.",
+  "%@ 系统翻译出错，改用大模型翻译": "%@: system translation failed, using the language model instead"
 }

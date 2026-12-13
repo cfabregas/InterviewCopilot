@@ -8,6 +8,7 @@ actor AppleTranslator: TranslationProvider {
         case ready
         case needsDownload   // 系统支持该语言对，但语言包还没下载
         case unsupported
+        case broken          // 系统说装好了，但试译报错(macOS 27.2 上遇到过：状态是已安装，翻译却报未安装)
     }
 
     private let source: Locale.Language
@@ -22,7 +23,15 @@ actor AppleTranslator: TranslationProvider {
     func prepare() async -> Readiness {
         switch await LanguageAvailability().status(from: source, to: target) {
         case .installed:
-            session = TranslationSession(installedSource: source, target: target)
+            let session = TranslationSession(installedSource: source, target: target)
+            // 先试译一句：系统的"已安装"不一定可信
+            do {
+                _ = try await session.translate(source.minimalIdentifier.hasPrefix("zh") ? "你好" : "Hello")
+            } catch {
+                Log.write("系统翻译试译失败：\(error)")
+                return .broken
+            }
+            self.session = session
             return .ready
         case .supported:
             return .needsDownload
