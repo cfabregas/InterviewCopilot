@@ -582,16 +582,27 @@ extension AppDelegate {
 
 extension AppDelegate {
     func runAnswerBench(models: [String]) async {
-        guard let key = KeyStore.get(LLMLine.qwen.keyAccount) else { Log.write("答案测速：没有阿里云密钥"); return }
+        let qwenKey = KeyStore.get(LLMLine.qwen.keyAccount)
+        let claudeKey = KeyStore.get(LLMLine.claude.keyAccount)
         let questions: [(LanguageMode, String)] = [
             (.enToZh, "How did you handle high-frequency price updates in the copy trading module without dropping frames?"),
             (.zhToEn, "你为什么想离开现在的公司？"),
         ]
         Log.write("=== 答案测速开始 ===")
-        for model in models {
+        for spec in models {
+            // claude-xxx 按 app 现在的强档配置调；claude-xxx:nothink 额外关掉思考
+            let model = spec.replacingOccurrences(of: ":nothink", with: "")
+            let client: LLMClient
+            if model.hasPrefix("claude-") {
+                guard let claudeKey else { Log.write("答案测速｜\(spec)｜没有 Claude 密钥"); continue }
+                client = ClaudeLLM(apiKey: claudeKey, modelOverride: model, forceNoThinking: spec.hasSuffix(":nothink"))
+            } else {
+                guard let qwenKey else { Log.write("答案测速｜\(spec)｜没有阿里云密钥"); continue }
+                client = QwenLLM(apiKey: qwenKey, modelOverride: model)
+            }
             for (mode, question) in questions {
                 let system = AnswerEngine.makeSystemPrompt(mode: mode, resume: resume.text(for: mode), jd: "", notes: resume.notes)
-                let llm = QwenLLM(apiKey: key, modelOverride: model)
+                let llm = client
                 let start = Date()
                 var first: Int?, pointsDone: Int?, full = ""
                 do {
@@ -602,10 +613,10 @@ extension AppDelegate {
                         if pointsDone == nil, full.contains("---") { pointsDone = ms }
                     }
                     let total = Int(Date().timeIntervalSince(start) * 1000)
-                    Log.write("答案测速｜\(model)｜\(mode == .enToZh ? "英文题" : "中文题")｜首字 \(first ?? -1) ms｜要点完 \(pointsDone ?? -1) ms｜全部 \(total) ms｜\(full.count) 字")
-                    Log.write("答案测速内容｜\(model)｜\(full.replacingOccurrences(of: "\n", with: " ⏎ "))")
+                    Log.write("答案测速｜\(spec)｜\(mode == .enToZh ? "英文题" : "中文题")｜首字 \(first ?? -1) ms｜要点完 \(pointsDone ?? -1) ms｜全部 \(total) ms｜\(full.count) 字")
+                    Log.write("答案测速内容｜\(spec)｜\(full.replacingOccurrences(of: "\n", with: " ⏎ "))")
                 } catch {
-                    Log.write("答案测速｜\(model)｜失败：\(error)")
+                    Log.write("答案测速｜\(spec)｜失败：\(error)")
                 }
             }
         }

@@ -4,6 +4,12 @@ import Foundation
 /// 文档：https://platform.claude.com/docs/en/api/messages
 struct ClaudeLLM: LLMClient {
     let apiKey: String
+    /// 测速用：不管档位，固定调这个模型
+    var modelOverride: String?
+    /// 测速用：强档也关掉思考
+    var forceNoThinking = false
+    /// 关思考的写法：多数模型用 disabled；有的模型(如 Sonnet 5.5)要求 between_tools，接口会在报错里说明
+    var noThinkingType = "disabled"
 
     func stream(system: String, user: String, tier: LLMTier) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
@@ -11,6 +17,11 @@ struct ClaudeLLM: LLMClient {
                 do {
                     do {
                         try await run(system: system, user: user, tier: tier, withFallbacks: tier == .strong, continuation)
+                    } catch let error as LLMHTTPError where error.status == 400 && error.body.contains("between_tools") && noThinkingType != "between_tools" {
+                        // 这个模型关思考要用另一种写法
+                        var retry = self
+                        retry.noThinkingType = "between_tools"
+                        try await retry.run(system: system, user: user, tier: tier, withFallbacks: tier == .strong, continuation)
                     } catch let error as LLMHTTPError where error.status == 400 && tier == .strong {
                         // 拒答回退是测试版参数，被拒绝时去掉它重试一次
                         Log.write("Claude 不接受回退参数，去掉后重试：\(error.body.prefix(160))")
@@ -28,7 +39,7 @@ struct ClaudeLLM: LLMClient {
     private func run(system: String, user: String, tier: LLMTier, withFallbacks: Bool,
                      _ continuation: AsyncThrowingStream<String, Error>.Continuation) async throws {
         var body: [String: Any] = [
-            "model": LLMModels.name(.claude, tier),
+            "model": modelOverride ?? LLMModels.name(.claude, tier),
             "max_tokens": tier == .fast ? 2_000 : 8_000,
             "stream": true,
             // 系统提示(规则加简历)每次都一样，打开缓存：后续请求更快也更便宜
@@ -37,8 +48,8 @@ struct ClaudeLLM: LLMClient {
             // 实时场景要的是快：低投入档
             "output_config": ["effort": "low"],
         ]
-        if tier == .fast {
-            body["thinking"] = ["type": "disabled"]
+        if tier == .fast || forceNoThinking {
+            body["thinking"] = ["type": noThinkingType]
         }
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
         request.httpMethod = "POST"
