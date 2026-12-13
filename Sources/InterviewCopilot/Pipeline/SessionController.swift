@@ -64,6 +64,10 @@ final class SessionController: ObservableObject {
     private let mic = MicRecorder()
     private var asr: ASRProvider?
     private var translator: TranslationProvider?
+    /// 用系统离线翻译时，再用大模型翻一遍定稿句子：本地译文先上屏，模型译文到了再替换(术语更准)
+    private var refiner: TranslationProvider?
+    /// 已经换成模型译文的行，本地译文晚到时不能再盖回去
+    private var refinedLines = Set<Int>()
     private var systemRecorder: AudioFileRecorder?
     private var store: Store?
     private var sessionID: Int64 = -1
@@ -92,6 +96,8 @@ final class SessionController: ObservableObject {
         status = L("正在准备…")
         lines = []
         openLineID = nil
+        refiner = nil
+        refinedLines = []
 
         do {
             if store == nil { store = Store.shared }
@@ -104,6 +110,8 @@ final class SessionController: ObservableObject {
                 case .ready:
                     translator = appleTranslator
                     translationNeedsDownload = false
+                    refiner = LLMTranslator.make(mode: mode)
+                    Log.write(refiner == nil ? "翻译：系统离线翻译" : "翻译：系统离线翻译先上屏，大模型译文到了再替换")
                 case .needsDownload:
                     translator = nil
                     translationNeedsDownload = true
@@ -397,7 +405,7 @@ final class SessionController: ObservableObject {
         let task = Task { [weak self] in
             do {
                 let translation = try await translator.translate(text)
-                guard let self else { return }
+                guard let self, !self.refinedLines.contains(lineID) else { return }
                 if let index = self.lines.firstIndex(where: { $0.id == lineID }) {
                     self.lines[index].translation = translation
                     self.lines[index].translationIsProvisional = false
@@ -409,6 +417,25 @@ final class SessionController: ObservableObject {
             }
         }
         translationTasks.append(task)
+        // 同时让大模型翻一遍，到了就替换本地译文；失败就保留本地译文
+        if let refiner {
+            let refineTask = Task { [weak self] in
+                do {
+                    let translation = try await refiner.translate(text)
+                    guard let self, !translation.isEmpty else { return }
+                    self.refinedLines.insert(lineID)
+                    if let index = self.lines.firstIndex(where: { $0.id == lineID }) {
+                        self.lines[index].translation = translation
+                        self.lines[index].translationIsProvisional = false
+                    }
+                    if segmentID >= 0 { self.store?.setTranslation(segment: segmentID, translation: translation) }
+                    Log.write("模型译文 [耗时 \(Int(Date().timeIntervalSince(started) * 1000)) ms] \(translation)")
+                } catch {
+                    Log.write("模型译文失败，保留本地译文：\(error)")
+                }
+            }
+            translationTasks.append(refineTask)
+        }
         translationTasks.removeAll { $0.isCancelled }
         if translationTasks.count > 200 { translationTasks.removeFirst(100) }
     }
