@@ -396,5 +396,13 @@
   "例如：\n问到离职原因时：想找远程团队，专注前端性能方向。\n问到期望薪资时：先问对方预算范围。\n回答尽量简短，先说结论。": "For example:\nWhy are you leaving: looking for a remote team focused on frontend performance.\nSalary expectations: ask for their budget first.\nKeep answers short and lead with the conclusion.",
   "删除「%@」？": "Delete “%@”?",
   "这场面试的全部记录和录音都会删除，删除后无法恢复。": "All records and recordings of this interview will be deleted. This can't be undone.",
-  "%@ 系统翻译出错，改用大模型翻译": "%@: system translation failed, using the language model instead"
+  "%@ 系统翻译出错，改用大模型翻译": "%@: system translation failed, using the language model instead",
+  "本地先上屏，Qwen-MT 替换(用阿里云密钥)": "On-device first, then Qwen-MT (Alibaba Cloud key)",
+  "本地先上屏，大模型快档替换": "On-device first, then language model (fast tier)",
+  "只用本地离线翻译": "On-device translation only",
+  "本地 + Qwen-MT(%@)": "On-device + Qwen-MT (%@)",
+  "本地 + 大模型(%@)": "On-device + language model (%@)",
+  "翻译线路": "Translation",
+  "系统离线翻译最快(约 0.1 秒)，但技术术语容易翻错。": "On-device translation is fastest (about 0.1 s) but often gets technical terms wrong.",
+  "系统离线译文先显示(约 0.1 秒)，云端译文到了再替换，术语更准；云端失败时保留离线译文。": "The on-device translation shows first (about 0.1 s) and is replaced by the cloud translation when it arrives, with more accurate terms. If the cloud fails, the on-device translation stays."
 }

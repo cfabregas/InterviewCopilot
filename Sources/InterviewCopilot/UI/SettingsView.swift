@@ -122,6 +122,8 @@ private struct LinesSettings: View {
         }
     }
 
+    @AppStorage(TranslationLine.defaultsKey) private var translationLine: TranslationLine = .qwenMT
+
     private func keyTitle(_ line: ASRLine) -> String {
         switch line {
         case .aliyun: return L("阿里云百炼")
@@ -147,6 +149,22 @@ private struct LinesSettings: View {
                 Text(L("转写"))
             } footer: {
                 Text(L("密钥明文存在本机应用数据目录。")).font(.caption).foregroundStyle(.secondary)
+            }
+            .disabled(controller.isRunning || controller.isBusy)
+
+            Section {
+                Picker(L("翻译线路"), selection: $translationLine) {
+                    ForEach(TranslationLine.allCases) { Text($0.title).tag($0) }
+                }
+                if translationLine == .qwenMT && !asrKeyLines.contains(.aliyun) {
+                    KeyRow(title: L("%@ 密钥", L("阿里云百炼")), account: LLMLine.qwen.keyAccount)
+                }
+                Text(translationLine == .local
+                     ? L("系统离线翻译最快(约 0.1 秒)，但技术术语容易翻错。")
+                     : L("系统离线译文先显示(约 0.1 秒)，云端译文到了再替换，术语更准；云端失败时保留离线译文。"))
+                    .font(.caption).foregroundStyle(.secondary)
+            } header: {
+                Text(L("翻译"))
             }
             .disabled(controller.isRunning || controller.isBusy)
 

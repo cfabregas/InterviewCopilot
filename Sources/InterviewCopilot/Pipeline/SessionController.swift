@@ -102,34 +102,32 @@ final class SessionController: ObservableObject {
         do {
             if store == nil { store = Store.shared }
 
-            // 翻译：自动识别模式按英文→中文准备，只翻英文句子；语言包没装时只转写
+            // 翻译：系统离线翻译先上屏，按翻译线路再用云端译文替换；离线翻译用不了时直接用云端
             let pair = mode.translationPair
+            let translationLine = TranslationLine.saved
+            let cloud = translationLine.makeCloud(mode: mode)
             if #available(macOS 26, *), !LocalASR.forceLegacy {
                 let appleTranslator = AppleTranslator(source: pair.sourceLanguage, target: pair.targetLanguage)
                 switch await appleTranslator.prepare() {
                 case .ready:
                     translator = appleTranslator
+                    refiner = cloud
                     translationNeedsDownload = false
-                    refiner = LLMTranslator.make(mode: mode)
-                    Log.write(refiner == nil ? "翻译：系统离线翻译" : "翻译：系统离线翻译先上屏，大模型译文到了再替换")
+                    Log.write(cloud == nil ? "翻译：只用系统离线翻译" : "翻译：系统离线翻译先上屏，\(translationLine.shortTitle) 替换")
                 case .needsDownload:
-                    translator = nil
-                    translationNeedsDownload = true
-                    Log.write("翻译语言包未安装，本次只转写。请在主窗口点\"下载翻译语言包\"。")
-                case .unsupported:
-                    translator = nil
-                    Log.write("系统不支持该语言对的本地翻译，本次只转写。")
-                case .broken:
-                    // 系统翻译用不了时改用大模型翻译，免得整场只有原文
-                    translator = LLMTranslator.make(mode: mode)
+                    translator = cloud
+                    translationNeedsDownload = cloud == nil
+                    Log.write(cloud == nil ? "翻译语言包未安装，本次只转写。请在主窗口点\"下载翻译语言包\"。" : "翻译语言包未安装，本次只用 \(translationLine.shortTitle)。")
+                case .unsupported, .broken:
+                    translator = cloud
                     translationNeedsDownload = false
-                    Log.write(translator == nil ? "系统翻译用不了，也没有大模型密钥，本次只转写。" : "系统翻译用不了，本次改用大模型翻译。")
+                    Log.write(cloud == nil ? "系统翻译用不了，翻译线路也没有云端，本次只转写。" : "系统翻译用不了，本次只用 \(translationLine.shortTitle)。")
                 }
             } else {
-                // 系统翻译要 macOS 26：更早的系统用大模型翻译
-                translator = LLMTranslator.make(mode: mode)
+                // 系统翻译要 macOS 26：更早的系统只用云端翻译
+                translator = cloud ?? LLMTranslator.make(mode: mode)
                 translationNeedsDownload = false
-                Log.write(translator == nil ? "系统版本低于 macOS 26 且没有大模型密钥，本次只转写。" : "系统版本低于 macOS 26，用大模型翻译。")
+                Log.write(translator == nil ? "系统版本低于 macOS 26 且没有云端翻译密钥，本次只转写。" : "系统版本低于 macOS 26，只用云端翻译。")
             }
 
             status = line == .local ? L("正在加载转写模型(首次可能要一分钟)…") : L("正在连接云端转写…")
