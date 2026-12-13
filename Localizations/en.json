@@ -404,5 +404,6 @@
   "本地 + 大模型(%@)": "On-device + language model (%@)",
   "翻译线路": "Translation",
   "系统离线翻译最快(约 0.1 秒)，但技术术语容易翻错。": "On-device translation is fastest (about 0.1 s) but often gets technical terms wrong.",
-  "系统离线译文先显示(约 0.1 秒)，云端译文到了再替换，术语更准；云端失败时保留离线译文。": "The on-device translation shows first (about 0.1 s) and is replaced by the cloud translation when it arrives, with more accurate terms. If the cloud fails, the on-device translation stays."
+  "系统离线译文先显示(约 0.1 秒)，云端译文到了再替换，术语更准；云端失败时保留离线译文。": "The on-device translation shows first (about 0.1 s) and is replaced by the cloud translation when it arrives, with more accurate terms. If the cloud fails, the on-device translation stays.",
+  "会后总结": "After the interview"
 }

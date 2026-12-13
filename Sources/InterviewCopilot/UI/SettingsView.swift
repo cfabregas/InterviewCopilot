@@ -168,17 +168,6 @@ private struct LinesSettings: View {
             }
             .disabled(controller.isRunning || controller.isBusy)
 
-            Section(L("会后")) {
-                Toggle(L("结束后自动整理(重新转写、翻译、问答评价和纪要)"), isOn: $autoPost)
-                if autoPost {
-                    // 转写那边已经列出 AssemblyAI 密钥时不再重复
-                    if !asrKeyLines.contains(.assemblyai) {
-                        KeyRow(title: L("%@ 密钥", "AssemblyAI"), account: ASRLine.assemblyai.keyAccount ?? "")
-                    }
-                    Text(L("会后用 AssemblyAI 重新转写整场录音，区分说话人更准；不填就用本机离线转写。"))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
         } right: {
             Section(L("大模型")) {
                 Picker(L("线路"), selection: $answers.llmLine) {
@@ -201,6 +190,18 @@ private struct LinesSettings: View {
                 }
             }
             .disabled(controller.isRunning)
+
+            Section(L("会后总结")) {
+                Toggle(L("结束后自动整理(重新转写、翻译、问答评价和纪要)"), isOn: $autoPost)
+                if autoPost {
+                    // 转写那边已经列出 AssemblyAI 密钥时不再重复
+                    if !asrKeyLines.contains(.assemblyai) {
+                        KeyRow(title: L("%@ 密钥", "AssemblyAI"), account: ASRLine.assemblyai.keyAccount ?? "")
+                    }
+                    Text(L("会后用 AssemblyAI 重新转写整场录音，区分说话人更准；不填就用本机离线转写。"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
         }
         .onAppear { if CommandLine.arguments.contains("--show-model-check") { showingModelCheck = true } }
         .sheet(isPresented: $showingModelCheck) { ModelCheckView { showingModelCheck = false } }

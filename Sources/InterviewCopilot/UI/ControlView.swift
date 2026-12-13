@@ -153,11 +153,11 @@ struct ListenPage: View {
             row(L("转写线路"), controller.line.title, good: true) {
                 Button(L("更改")) { open("lines") }.buttonStyle(LinkButtonStyle())
             }
-            row(L("大模型"), L("%@，写答案用 %@", "\(answers.llmLine == .qwen ? L("通义千问") : "Claude")", "\(LLMModels.name(answers.llmLine, .strong))"),
-                good: KeyStore.has(answers.llmLine.keyAccount)) {
+            row(L("翻译线路"), translationLine.shortTitle, good: translationLine.isReady) {
                 Button(L("更改")) { open("lines") }.buttonStyle(LinkButtonStyle())
             }
-            row(L("翻译线路"), translationLine.shortTitle, good: translationLine.isReady) {
+            row(L("大模型"), L("%@，写答案用 %@", "\(answers.llmLine == .qwen ? L("通义千问") : "Claude")", "\(LLMModels.name(answers.llmLine, .strong))"),
+                good: KeyStore.has(answers.llmLine.keyAccount)) {
                 Button(L("更改")) { open("lines") }.buttonStyle(LinkButtonStyle())
             }
             row(L("简历"), ResumeSlot.allCases.map { L("%@%@", $0.title, resume.texts[$0] == nil ? L("未导入") : L("已导入")) }.joined(separator: L("，"))
