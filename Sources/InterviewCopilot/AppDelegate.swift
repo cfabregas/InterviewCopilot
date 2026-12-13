@@ -548,6 +548,9 @@ extension AppDelegate {
             "That makes sense.",
             "We're a fully remote team spread across three time zones, so async communication is pretty important here.",
             "Do you have any questions for us?",
+            "First of all, just to understand what make you apply specifically to this position at Pigment.",
+            "Can you translate this for me?",
+            "Could you explain what your role is here?",
         ]
         let chinese = [
             "你为什么想离开现在的公司？",
