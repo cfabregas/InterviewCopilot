@@ -30,17 +30,18 @@ enum PostTranscriber {
             throw AppError("上传录音后没有拿到地址")
         }
 
+        // assemblyai-stt-3-7：universal-3-pro 的替代(2026-11 起 universal-3-pro 弃用)，同价。
+        // 原生支持中英混说，英文词前后有空格不粘连；即使指定了英文，中文部分也能转出来(universal-3-pro 指定英文时中文几乎全丢)。
+        // 它不支持的语言再用 universal-2。明确写出模型，免得账户默认模型变了结果跟着变
         var body: [String: Any] = [
             "audio_url": uploaded,
             "speaker_labels": true,
+            "speech_models": ["assemblyai-stt-3-7", "universal-2"],
         ]
         if let language {
             body["language_code"] = language
         } else {
-            // 自动识别：universal-3-pro 能在一份录音里同时转出中文和英文，英文词保持完整；
-            // 不开 code_switching，开了以后中文为主的录音里英文词会粘在一起
             body["language_detection"] = true
-            body["speech_models"] = ["universal-3-pro", "universal-2"]
         }
         // 热词：每个最多 6 个词
         let keyterms = terms.filter { $0.split(separator: " ").count <= 6 }
